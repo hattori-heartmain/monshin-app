@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>整形外科 多言語問診サポート</title>
+<style>
+  :root {
+    --primary: #1a6fb5;
+    --primary-dark: #135287;
+    --bg: #f2f6fa;
+    --card: #ffffff;
+    --text: #1c2b3a;
+    --muted: #6b7d8f;
+    --accent: #e8f1f9;
+    --yes: #2e9e5b;
+    --no: #d05050;
+    --unknown: #8a8fa0;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  header {
+    background: var(--primary);
+    color: #fff;
+    padding: 14px 18px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  header h1 { font-size: 1.1rem; font-weight: 700; }
+  header .sub { font-size: 0.75rem; opacity: 0.85; }
+  .voice-setting-btn {
+    flex-shrink: 0;
+    background: rgba(255,255,255,.15);
+    border: 1px solid rgba(255,255,255,.6);
+    color: #fff;
+    border-radius: 999px;
+    padding: 8px 14px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .lang-bar {
+    display: flex; gap: 8px; flex-wrap: wrap;
+    padding: 12px 16px;
+    background: #fff;
+    border-bottom: 1px solid #dde6ee;
+    position: sticky; top: 58px; z-index: 19;
+  }
+  .lang-btn {
+    border: 2px solid #c9d8e6; background: #fff;
+    border-radius: 999px; padding: 8px 16px;
+    font-size: 0.95rem; cursor: pointer; color: var(--text);
+    transition: all .15s;
+  }
+  .lang-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 700; }
+
+  .cat-bar {
+    display: flex; gap: 6px; overflow-x: auto;
+    padding: 10px 16px; background: var(--bg);
+    -webkit-overflow-scrolling: touch;
+  }
+  .cat-btn {
+    flex-shrink: 0; border: none;
+    background: #dce7f1; color: var(--primary-dark);
+    border-radius: 8px; padding: 8px 14px;
+    font-size: 0.9rem; cursor: pointer; white-space: nowrap;
+  }
+  .cat-btn.active { background: var(--primary-dark); color: #fff; font-weight: 700; }
+
+  main { padding: 8px 16px 120px; max-width: 860px; margin: 0 auto; }
+
+  .phrase-card {
+    background: var(--card); border-radius: var(--radius);
+    padding: 14px 16px; margin-bottom: 10px;
+    box-shadow: 0 1px 3px rgba(20,50,80,.08);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    border: 1px solid transparent;
+  }
+  .phrase-card:active { border-color: var(--primary); }
+  .phrase-card .ja { font-size: 1rem; font-weight: 600; }
+  .phrase-card .trans { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
+  .phrase-card .arrow { color: var(--primary); font-size: 1.3rem; flex-shrink: 0; }
+  .phrase-card .badge {
+    display: inline-block; font-size: 0.7rem; font-weight: 700;
+    background: var(--accent); color: var(--primary-dark);
+    border-radius: 5px; padding: 2px 7px; margin-bottom: 4px;
+  }
+
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(15,35,55,.55);
+    display: none; align-items: center; justify-content: center;
+    z-index: 50; padding: 12px;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: #fff; border-radius: 20px;
+    width: 100%; max-width: 700px; max-height: 94vh;
+    overflow-y: auto; padding: 24px 20px 20px;
+    text-align: center;
+  }
+  .modal .label-ja {
+    font-size: 0.95rem; color: var(--muted);
+    margin-bottom: 14px; padding-bottom: 10px;
+    border-bottom: 1px dashed #d5dfe9;
+  }
+  .modal .big-text {
+    font-size: 1.7rem; font-weight: 700; line-height: 1.45;
+    margin-bottom: 16px; word-break: break-word;
+  }
+  .speak-btn {
+    background: var(--accent); border: 2px solid var(--primary);
+    color: var(--primary-dark); border-radius: 999px;
+    padding: 10px 26px; font-size: 1rem; font-weight: 700;
+    cursor: pointer; margin-bottom: 18px;
+  }
+
+  .answer-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 16px; }
+  .ans-btn {
+    border: none; border-radius: 14px;
+    padding: 16px 10px; font-size: 1.1rem; font-weight: 700;
+    color: #fff; cursor: pointer; flex: 1; min-width: 105px;
+  }
+  .ans-btn small { display: block; font-size: 0.72rem; font-weight: 400; opacity: 0.9; margin-top: 4px; }
+  .ans-yes { background: var(--yes); }
+  .ans-no { background: var(--no); }
+  .ans-unknown { background: var(--unknown); }
+
+  /* 選択肢（患者の言語で答える） */
+  .choice-grid { display: none; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+  .choice-grid.show { display: flex; }
+  .choice-btn {
+    border: 2px solid #c9d8e6; background: #fff;
+    border-radius: 12px; padding: 14px 12px;
+    font-size: 1.15rem; font-weight: 700; color: var(--text);
+    cursor: pointer; text-align: center;
+  }
+  .choice-btn small { display: block; font-size: 0.75rem; font-weight: 400; color: var(--muted); margin-top: 3px; }
+  .choice-btn:active { border-color: var(--primary); background: var(--accent); }
+
+  /* 痛みスケール */
+  .pain-scale { display: none; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 16px; }
+  .pain-scale.show { display: flex; }
+  .pain-num {
+    width: 48px; height: 48px; border-radius: 10px;
+    border: 2px solid #c9d8e6; background: #fff;
+    font-size: 1.1rem; font-weight: 700; cursor: pointer;
+  }
+  .pain-num:nth-child(-n+4) { border-color: #7fc08f; }
+  .pain-num:nth-child(n+5):nth-child(-n+8) { border-color: #e0b050; }
+  .pain-num:nth-child(n+9) { border-color: #d05050; }
+
+  /* 身体図 */
+  .body-area { display: none; margin-bottom: 16px; }
+  .body-area.show { display: block; }
+  .body-flex { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
+  .body-svg-wrap { flex-shrink: 0; }
+  .body-svg-wrap svg { width: 190px; height: auto; }
+  .body-outline { fill: #eef4fa; stroke: #9db5c9; stroke-width: 2; }
+  .body-dot { fill: rgba(26,111,181,.25); stroke: var(--primary); stroke-width: 2; cursor: pointer; }
+  .body-dot:active, .body-dot.sel { fill: var(--primary); }
+  .part-list { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 380px; }
+  .part-btn {
+    border: 2px solid #c9d8e6; background: #fff; border-radius: 10px;
+    padding: 8px 10px; font-size: 0.95rem; font-weight: 700;
+    cursor: pointer; color: var(--text);
+  }
+  .part-btn small { display: block; font-size: 0.68rem; font-weight: 400; color: var(--muted); }
+  .part-btn:active { border-color: var(--primary); background: var(--accent); }
+
+  .side-row { display: none; gap: 8px; justify-content: center; margin-top: 14px; flex-wrap: wrap; align-items: center; }
+  .side-row.show { display: flex; }
+  .side-label { width: 100%; font-size: 0.95rem; font-weight: 700; color: var(--primary-dark); }
+  .side-btn {
+    border: 2px solid var(--primary); background: #fff; color: var(--primary-dark);
+    border-radius: 999px; padding: 12px 22px;
+    font-size: 1.05rem; font-weight: 700; cursor: pointer;
+  }
+  .side-btn small { display: block; font-size: 0.7rem; font-weight: 400; }
+  .side-btn:active { background: var(--primary); color: #fff; }
+
+  .sel-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 14px; }
+  .chip {
+    background: var(--primary); color: #fff;
+    border-radius: 999px; padding: 6px 14px;
+    font-size: 0.9rem; font-weight: 700; cursor: pointer;
+  }
+  .chip::after { content: " ✕"; font-size: 0.75rem; opacity: .8; }
+  .done-btn {
+    display: none; margin: 14px auto 0;
+    background: var(--yes); color: #fff; border: none;
+    border-radius: 14px; padding: 14px 36px;
+    font-size: 1.1rem; font-weight: 700; cursor: pointer;
+  }
+  .done-btn.show { display: block; }
+  .done-btn small { display: block; font-size: 0.72rem; font-weight: 400; }
+
+  .close-btn {
+    background: none; border: 1px solid #c9d8e6;
+    border-radius: 999px; padding: 10px 30px;
+    font-size: 0.95rem; color: var(--muted); cursor: pointer; margin-top: 8px;
+  }
+
+  /* 記録・SOAP */
+  .fab-row { position: fixed; bottom: 18px; right: 18px; display: flex; gap: 10px; z-index: 45; }
+  .fab {
+    border: none; border-radius: 999px;
+    padding: 14px 20px; font-size: 0.95rem; font-weight: 700;
+    box-shadow: 0 4px 12px rgba(20,50,90,.3); cursor: pointer; color: #fff;
+  }
+  .fab-log { background: var(--primary-dark); }
+  .fab-soap { background: var(--yes); }
+
+  .log-panel {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: #fff; border-radius: 20px 20px 0 0;
+    box-shadow: 0 -6px 24px rgba(20,50,90,.2);
+    max-height: 60vh; overflow-y: auto;
+    padding: 20px; z-index: 40; display: none;
+  }
+  .log-panel.show { display: block; padding-bottom: 90px; }
+  .log-close {
+    background: #e3e9ef; border: none; color: var(--text);
+    border-radius: 8px; padding: 5px 14px; font-size: 0.8rem;
+    cursor: pointer; margin-right: 8px;
+  }
+  .log-panel h2 { font-size: 1rem; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+  .log-item {
+    padding: 10px 12px; border-left: 4px solid var(--primary);
+    background: var(--accent); border-radius: 6px;
+    margin-bottom: 8px; font-size: 0.9rem;
+  }
+  .log-item .q { font-weight: 600; }
+  .log-item .a { color: var(--primary-dark); margin-top: 3px; font-weight: 700; }
+  .log-empty { color: var(--muted); font-size: 0.9rem; text-align: center; padding: 20px 0; }
+  .log-clear { background: none; border: 1px solid #d05050; color: #d05050; border-radius: 8px; padding: 5px 12px; font-size: 0.8rem; cursor: pointer; }
+
+  /* SOAPモーダル */
+  .soap-modal { text-align: left; }
+  .soap-modal h2 { font-size: 1.1rem; margin-bottom: 12px; color: var(--primary-dark); }
+  .soap-text {
+    width: 100%; min-height: 320px;
+    font-family: "Hiragino Sans", monospace;
+    font-size: 0.88rem; line-height: 1.6;
+    border: 1px solid #c9d8e6; border-radius: 10px; padding: 12px;
+    white-space: pre-wrap; resize: vertical;
+  }
+  .soap-actions { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  .soap-actions button {
+    border: none; border-radius: 10px; padding: 12px 20px;
+    font-size: 0.95rem; font-weight: 700; cursor: pointer;
+  }
+  .btn-copy { background: var(--primary); color: #fff; }
+  .btn-print { background: var(--primary-dark); color: #fff; }
+  .btn-close2 { background: #e3e9ef; color: var(--text); }
+
+  /* 音声設定 */
+  .voice-select {
+    width: 100%;
+    font-size: 1rem;
+    padding: 12px;
+    border: 2px solid #c9d8e6;
+    border-radius: 10px;
+    background: #fff;
+    margin-bottom: 6px;
+  }
+  .voice-note { font-size: 0.82rem; color: var(--muted); line-height: 1.6; margin: 10px 0; text-align: left; }
+  .voice-hint {
+    font-size: 0.8rem; color: var(--primary-dark);
+    background: var(--accent); border-radius: 10px;
+    padding: 10px 12px; margin-top: 14px; text-align: left; line-height: 1.7;
+  }
+
+  /* 自由会話 */
+  .fab-conv { background: #7a4fb5; }
+  .mic-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 14px; }
+  .mic-btn {
+    border: 2px solid var(--primary); background: #fff; color: var(--primary-dark);
+    border-radius: 14px; padding: 12px 18px;
+    font-size: 1rem; font-weight: 700; cursor: pointer;
+  }
+  .mic-btn small { display: block; font-size: 0.7rem; font-weight: 400; color: var(--muted); }
+  .mic-btn.listening { background: #d05050; border-color: #d05050; color: #fff; }
+  .mic-btn.listening small { color: #ffd9d9; }
+  .conv-textarea {
+    width: 100%; min-height: 64px;
+    font-family: inherit; font-size: 1rem; line-height: 1.5;
+    padding: 10px 12px; border: 2px solid #c9d8e6; border-radius: 10px; resize: vertical;
+  }
+  .conv-result {
+    font-size: 1.6rem; font-weight: 700; line-height: 1.5;
+    margin: 14px 0 6px; min-height: 1.5em; word-break: break-word;
+  }
+  .conv-note {
+    font-size: 0.75rem; color: var(--muted);
+    margin-top: 12px; text-align: left; line-height: 1.7;
+    background: #fdf3e7; border-radius: 10px; padding: 10px 12px;
+  }
+
+  /* トースト通知 */
+  #toast {
+    position: fixed;
+    bottom: 90px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(28,43,58,.92);
+    color: #fff;
+    padding: 12px 22px;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .25s;
+    max-width: 90vw;
+    text-align: center;
+  }
+  #toast.show { opacity: 1; }
+
+  @media print {
+    body * { visibility: hidden; }
+    #printArea, #printArea * { visibility: visible; }
+    #printArea {
+      position: absolute; left: 0; top: 0; width: 100%;
+      font-size: 11pt; line-height: 1.7; white-space: pre-wrap;
+      font-family: "Hiragino Mincho ProN", serif;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>整形外科 多言語問診サポート</h1>
+    <div class="sub">フレーズをタップ → 患者さんに画面を見せて・読み上げてください</div>
+  </div>
+  <button class="voice-setting-btn" id="voiceSettingBtn">⚙️ 音声設定</button>
+</header>
+
+<div class="lang-bar" id="langBar"></div>
+<div class="cat-bar" id="catBar"></div>
+
+<main id="phraseList"></main>
+
+<div class="fab-row">
+  <button class="fab fab-conv" id="convBtn">💬 自由会話</button>
+  <button class="fab fab-log" id="logToggle">📋 記録 (<span id="logCount">0</span>)</button>
+  <button class="fab fab-soap" id="soapBtn">📄 SOAP作成</button>
+</div>
+
+<div class="log-panel" id="logPanel">
+  <h2>
+    問診の記録
+    <span>
+      <button class="log-close" id="closeLog">✕ 閉じる</button>
+      <button class="log-clear" id="clearLog">全削除</button>
+    </span>
+  </h2>
+  <div id="logItems"><div class="log-empty">まだ記録がありません</div></div>
+</div>
+
+<!-- フレーズ表示モーダル -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="label-ja" id="modalJa"></div>
+    <div class="big-text" id="modalText"></div>
+    <button class="speak-btn" id="speakBtn">🔊 読み上げる</button>
+
+    <div class="answer-row" id="answerRow" style="display:none">
+      <button class="ans-btn ans-yes" id="btnYes"></button>
+      <button class="ans-btn ans-no" id="btnNo"></button>
+      <button class="ans-btn ans-unknown" id="btnUnknown"></button>
+    </div>
+
+    <div class="pain-scale" id="painScale"></div>
+    <div class="choice-grid" id="choiceGrid"></div>
+
+    <div class="body-area" id="bodyArea">
+      <div class="body-flex">
+        <div class="body-svg-wrap" id="bodySvgWrap"></div>
+        <div class="part-list" id="partList"></div>
+      </div>
+      <div class="side-row" id="sideRow"></div>
+      <div class="sel-chips" id="selChips"></div>
+      <button class="done-btn" id="doneBtn"></button>
+    </div>
+
+    <div><button class="close-btn" id="closeModal">閉じる</button></div>
+  </div>
+</div>
+
+<!-- SOAPモーダル -->
+<div class="modal-overlay" id="soapOverlay">
+  <div class="modal soap-modal">
+    <h2>📄 SOAP形式まとめ</h2>
+    <textarea class="soap-text" id="soapText"></textarea>
+    <div class="soap-actions">
+      <button class="btn-copy" id="copySoap">コピー</button>
+      <button class="btn-print" id="printSoap">印刷</button>
+      <button class="btn-close2" id="closeSoap">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- 自由会話モーダル -->
+<div class="modal-overlay" id="convOverlay">
+  <div class="modal">
+    <div class="label-ja">💬 自由会話翻訳 — 日本語 ⇄ <span id="convLangLabel"></span></div>
+    <div class="mic-row">
+      <button class="mic-btn" id="micJa">🎤 日本語で話す<small>→ 患者さんの言語に翻訳</small></button>
+      <button class="mic-btn" id="micPt">🎤 <span id="micPtLabel"></span><small>患者さんが話す → 日本語に翻訳</small></button>
+    </div>
+    <textarea class="conv-textarea" id="convSrc" placeholder="マイクで話すとここに入ります（文字で入力してもOK）"></textarea>
+    <div style="margin-top:10px"><button class="speak-btn" id="convTransBtn">→ 翻訳する</button></div>
+    <div class="conv-result" id="convDst"></div>
+    <div class="answer-row">
+      <button class="ans-btn ans-yes" id="convSpeakBtn">🔊 読み上げ</button>
+      <button class="ans-btn ans-unknown" id="convLogBtn">📝 記録に残す</button>
+    </div>
+    <div class="conv-note">⚠️ この機能は文章を外部の翻訳サービス（Google翻訳）に送信します。<b>氏名などの個人情報は話さないでください。</b>自動翻訳のため正確性は保証されません。診断・治療など重要な説明は定型フレーズを使うか、医療通訳をご利用ください。</div>
+    <div><button class="close-btn" id="convClose">閉じる</button></div>
+  </div>
+</div>
+
+<!-- 音声設定モーダル -->
+<div class="modal-overlay" id="voiceOverlay">
+  <div class="modal soap-modal">
+    <h2>🔊 音声設定 — <span id="voiceLangLabel"></span></h2>
+    <p class="voice-note">この端末で使える声の一覧です。「▶ テスト再生」で聞き比べて、一番自然な声を選んで保存してください。上にあるものほど高品質の可能性が高い順に並んでいます。</p>
+    <select class="voice-select" id="voiceSelect"></select>
+    <div class="soap-actions">
+      <button class="btn-copy" id="voiceTest">▶ テスト再生</button>
+      <button class="btn-print" id="voiceSave">この声で保存</button>
+      <button class="btn-close2" id="voiceClose">閉じる</button>
+    </div>
+    <div class="voice-hint">
+      💡 <b>各言語の声を追加・改善するには（無料）</b><br>
+      ・<b>Mac</b>：システム設定 → アクセシビリティ → 読み上げコンテンツ → システムの声 →「声を管理…」<br>
+      ・<b>iPad/iPhone</b>：設定 → アクセシビリティ → 読み上げコンテンツ → 声<br>
+      おすすめの声：英語 = <b>Ava・Zoe（プレミアム）</b>／中国語(簡体) = <b>Tingting（婷婷）</b>／中国語(繁體) = <b>Meijia（美佳）</b>／韓国語 = <b>Yuna（유나）</b>／ベトナム語 = <b>Linh</b>／ポルトガル語 = <b>Luciana</b><br>
+      ダウンロード後にページを再読み込みすると、一覧に表示されます。
+    </div>
+  </div>
+</div>
+
+<div id="printArea" style="display:none"></div>
+<div id="toast"></div>
+
+<script>
+// 非ブロッキング通知（alert代わり。環境によってはalertが画面フリーズの原因になるため）
+let toastTimer = null;
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+}
+// ===== 言語定義 =====
+const LANGS = [
+  { code: "en",   label: "English",    voice: "en-US", gt: "en" },
+  { code: "zhCN", label: "中文(简体)",  voice: "zh-CN", gt: "zh-CN" },
+  { code: "zhTW", label: "中文(繁體)",  voice: "zh-TW", gt: "zh-TW" },
+  { code: "ko",   label: "한국어",      voice: "ko-KR", gt: "ko" },
+  { code: "vi",   label: "Tiếng Việt", voice: "vi-VN", gt: "vi" },
+  { code: "pt",   label: "Português",  voice: "pt-BR", gt: "pt" },
+];
+const JA_LANG = { code: "ja", label: "日本語", voice: "ja-JP", gt: "ja" };
+
+// ===== 聞き取りやすい声の優先リスト（女性の声を優先） =====
+const PREFERRED_VOICES = {
+  en:   ["Samantha", "Google US English", "Microsoft Jenny", "Microsoft Aria", "Karen", "Moira", "Tessa", "Allison", "Ava", "Susan", "Zira"],
+  zhCN: ["Tingting", "Ting-Ting", "婷婷", "Google 普通话（中国大陆）", "Microsoft Xiaoxiao", "Huihui", "Yaoyao"],
+  zhTW: ["Meijia", "Mei-Jia", "美佳", "Google 國語（臺灣）", "Microsoft HsiaoChen", "Hanhan"],
+  ko:   ["Yuna", "유나", "Google 한국의", "Microsoft SunHi", "Heami"],
+  vi:   ["Linh", "Google Tiếng Việt", "Microsoft HoaiMy"],
+  pt:   ["Luciana", "Google português do Brasil", "Microsoft Francisca", "Maria", "Joana"],
+  ja:   ["Kyoko", "京子", "Google 日本語", "Microsoft Nanami"],
+};
+
+// 声の品質スコア：高品質版（Premium/Enhanced/Natural/Siri/Google）を優先
+function voiceScore(v, langDef) {
+  let s = 0;
+  const n = v.name.toLowerCase();
+  if (/premium|プレミアム/.test(n)) s += 50;
+  if (/natural|neural|online/.test(n)) s += 45;
+  if (/enhanced|拡張/.test(n)) s += 35;
+  if (/siri/.test(n)) s += 30;
+  if (/google/.test(n)) s += 25;
+  if (/compact|コンパクト/.test(n)) s -= 30;
+  if (/novelty|whisper|bells|organ|cellos|zarvox|trinoids|albert|bad news|good news|jester|bubbles|boing/.test(n)) s -= 100;
+  const prefs = PREFERRED_VOICES[langDef.code] || [];
+  const idx = prefs.findIndex(p => n.includes(p.toLowerCase()));
+  if (idx >= 0) s += (prefs.length - idx) * 2;
+  if (v.lang.replace("_", "-") === langDef.voice) s += 5;
+  return s;
+}
+
+// 言語ごとの照合パターン（前の配列で見つからなければ次の配列へフォールバック）
+const LANG_ALIASES = {
+  en:   [["en"]],
+  zhCN: [["zh-cn", "cmn-hans", "zh-sg"], ["zh"]],
+  zhTW: [["zh-tw", "cmn-hant"], ["zh-hk", "zh-cn", "zh"]],
+  ko:   [["ko"]],
+  vi:   [["vi"]],
+  pt:   [["pt-br"], ["pt"]],
+  ja:   [["ja"]],
+};
+
+function voicesForLang(langDef) {
+  const all = speechSynthesis.getVoices();
+  const norm = v => v.lang.replace(/_/g, "-").toLowerCase();
+  for (const tier of LANG_ALIASES[langDef.code]) {
+    const hits = all.filter(v => tier.some(a => norm(v).startsWith(a)));
+    if (hits.length) return hits.sort((a, b) => voiceScore(b, langDef) - voiceScore(a, langDef));
+  }
+  return [];
+}
+
+const VOICE_PREF_KEY = "voicePref-";
+function pickVoice(langDef) {
+  const list = voicesForLang(langDef);
+  if (!list.length) return null;
+  // 音声設定で保存した声があれば最優先（ただしその言語の声に限る）
+  const saved = localStorage.getItem(VOICE_PREF_KEY + langDef.code);
+  if (saved) {
+    const v = list.find(v => v.name === saved);
+    if (v) return v;
+    localStorage.removeItem(VOICE_PREF_KEY + langDef.code);
+  }
+  return list[0];
+}
+// 一部ブラウザは声リストが非同期で届く
+if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => {};
+
+// 回答ボタン（患者さんの言語）
+const ANSWERS = {
+  en:   { yes: "Yes",  no: "No",     unknown: "Not sure",       done: "Done" },
+  zhCN: { yes: "是",   no: "不是",   unknown: "不清楚",          done: "选好了" },
+  zhTW: { yes: "是",   no: "不是",   unknown: "不清楚",          done: "選好了" },
+  ko:   { yes: "네",   no: "아니요", unknown: "잘 모르겠어요",    done: "선택 완료" },
+  vi:   { yes: "Có",   no: "Không",  unknown: "Không rõ",       done: "Xong" },
+  pt:   { yes: "Sim",  no: "Não",    unknown: "Não sei",        done: "Concluído" },
+};
+
+const SIDES = [
+  { key: "右",   ja: "右",   en: "Right", zhCN: "右边", zhTW: "右邊", ko: "오른쪽", vi: "Bên phải", pt: "Direito" },
+  { key: "左",   ja: "左",   en: "Left",  zhCN: "左边", zhTW: "左邊", ko: "왼쪽",   vi: "Bên trái", pt: "Esquerdo" },
+  { key: "両方", ja: "両方", en: "Both",  zhCN: "两边", zhTW: "兩邊", ko: "양쪽",   vi: "Cả hai bên", pt: "Ambos" },
+];
+
+// ===== 身体部位 =====
+// dots: 身体図上の位置 [x, y]（複数可）、sided: 左右の確認が必要か
+const BODY_PARTS = [
+  { ja: "首",   sided: false, dots: [[110, 64]],               en: "Neck",          zhCN: "脖子",     zhTW: "脖子",     ko: "목",           vi: "Cổ",                pt: "Pescoço" },
+  { ja: "肩",   sided: true,  dots: [[78, 88], [142, 88]],     en: "Shoulder",      zhCN: "肩膀",     zhTW: "肩膀",     ko: "어깨",         vi: "Vai",               pt: "Ombro" },
+  { ja: "肘",   sided: true,  dots: [[55, 158], [165, 158]],   en: "Elbow",         zhCN: "胳膊肘",   zhTW: "手肘",     ko: "팔꿈치",       vi: "Khuỷu tay",         pt: "Cotovelo" },
+  { ja: "手首", sided: true,  dots: [[47, 205], [173, 205]],   en: "Wrist",         zhCN: "手腕",     zhTW: "手腕",     ko: "손목",         vi: "Cổ tay",            pt: "Pulso" },
+  { ja: "手・指", sided: true, dots: [[43, 235], [177, 235]],  en: "Hand / Fingers", zhCN: "手・手指", zhTW: "手・手指", ko: "손・손가락",   vi: "Bàn tay・ngón tay", pt: "Mão / dedos" },
+  { ja: "背中", sided: false, dots: [[110, 110]],              en: "Upper back",    zhCN: "背部",     zhTW: "背部",     ko: "등",           vi: "Lưng trên",         pt: "Costas" },
+  { ja: "腰",   sided: false, dots: [[110, 168]],              en: "Lower back",    zhCN: "腰",       zhTW: "腰",       ko: "허리",         vi: "Thắt lưng",         pt: "Lombar" },
+  { ja: "股関節", sided: true, dots: [[93, 198], [127, 198]],  en: "Hip",           zhCN: "髋关节",   zhTW: "髖關節",   ko: "고관절",       vi: "Khớp háng",         pt: "Quadril" },
+  { ja: "太もも", sided: true, dots: [[90, 248], [130, 248]],  en: "Thigh",         zhCN: "大腿",     zhTW: "大腿",     ko: "허벅지",       vi: "Đùi",               pt: "Coxa" },
+  { ja: "膝",   sided: true,  dots: [[89, 295], [131, 295]],   en: "Knee",          zhCN: "膝盖",     zhTW: "膝蓋",     ko: "무릎",         vi: "Đầu gối",           pt: "Joelho" },
+  { ja: "すね・ふくらはぎ", sided: true, dots: [[88, 335], [132, 335]], en: "Shin / Calf", zhCN: "小腿", zhTW: "小腿",  ko: "정강이・종아리", vi: "Cẳng chân",        pt: "Canela / panturrilha" },
+  { ja: "足首", sided: true,  dots: [[87, 372], [133, 372]],   en: "Ankle",         zhCN: "脚踝",     zhTW: "腳踝",     ko: "발목",         vi: "Cổ chân",           pt: "Tornozelo" },
+  { ja: "足・指", sided: true, dots: [[82, 396], [138, 396]],  en: "Foot / Toes",   zhCN: "脚・脚趾", zhTW: "腳・腳趾", ko: "발・발가락",   vi: "Bàn chân・ngón chân", pt: "Pé / dedos do pé" },
+];
+
+const CATEGORIES = ["受付・基本", "部位・きっかけ", "痛みの様子", "経過", "しびれ・動き", "既往歴・薬", "検査・処置", "説明・指示", "会計・終わり"];
+
+// ===== フレーズデータ =====
+// type: q=はい/いいえ, info=伝えるだけ, pain=痛みスケール, choice=選択肢, body=身体図
+const PHRASES = [
+  // 受付・基本
+  { cat: "受付・基本", type: "q", ja: "こんにちは。日本語は話せますか？",
+    en: "Hello. Do you speak Japanese?", zhCN: "您好。您会说日语吗？", zhTW: "您好。您會說日語嗎？", ko: "안녕하세요. 일본어를 하실 수 있나요?", vi: "Xin chào. Anh/chị có nói được tiếng Nhật không?", pt: "Olá. Você fala japonês?" },
+  { cat: "受付・基本", type: "q", ja: "保険証またはパスポートをお持ちですか？",
+    en: "Do you have your health insurance card or passport?", zhCN: "您带健康保险证或护照了吗？", zhTW: "您帶健康保險證或護照了嗎？", ko: "건강보험증이나 여권을 가지고 계신가요?", vi: "Anh/chị có mang theo thẻ bảo hiểm y tế hoặc hộ chiếu không?", pt: "Você está com o cartão do seguro de saúde ou o passaporte?" },
+  { cat: "受付・基本", type: "info", ja: "この問診票にご記入ください。",
+    en: "Please fill out this medical questionnaire.", zhCN: "请填写这张问诊表。", zhTW: "請填寫這張問診表。", ko: "이 문진표를 작성해 주세요.", vi: "Vui lòng điền vào phiếu khám bệnh này.", pt: "Por favor, preencha este questionário médico." },
+  { cat: "受付・基本", type: "info", ja: "お名前と生年月日を教えてください。",
+    en: "Please tell me your name and date of birth.", zhCN: "请告诉我您的姓名和出生日期。", zhTW: "請告訴我您的姓名和出生日期。", ko: "성함과 생년월일을 알려 주세요.", vi: "Vui lòng cho biết họ tên và ngày tháng năm sinh của anh/chị.", pt: "Por favor, diga seu nome e data de nascimento." },
+  { cat: "受付・基本", type: "info", ja: "おかけになってお待ちください。お呼びします。",
+    en: "Please have a seat and wait. We will call you.", zhCN: "请坐下稍等，我们会叫您。", zhTW: "請坐下稍等，我們會叫您。", ko: "앉아서 기다려 주세요. 호명해 드리겠습니다.", vi: "Vui lòng ngồi chờ. Chúng tôi sẽ gọi anh/chị.", pt: "Por favor, sente-se e aguarde. Vamos chamá-lo." },
+
+  // 部位・きっかけ
+  { cat: "部位・きっかけ", type: "body", recordLabel: "痛む部位",
+    ja: "どこが痛いですか？絵か言葉をタッチしてください。",
+    en: "Where does it hurt? Please touch the picture or the words.", zhCN: "哪里痛？请触摸图片或文字。", zhTW: "哪裡痛？請觸摸圖片或文字。", ko: "어디가 아프세요? 그림이나 단어를 터치해 주세요.", vi: "Đau ở đâu? Vui lòng chạm vào hình hoặc chữ.", pt: "Onde dói? Toque na figura ou nas palavras." },
+  { cat: "部位・きっかけ", type: "choice", ja: "何をして痛めましたか？当てはまるものをタッチしてください。",
+    en: "How did you hurt it? Please touch the answer.", zhCN: "是怎么受伤的？请触摸符合的选项。", zhTW: "是怎麼受傷的？請觸摸符合的選項。", ko: "어떻게 다치셨나요? 해당하는 것을 터치해 주세요.", vi: "Anh/chị bị thương như thế nào? Vui lòng chạm vào câu trả lời.", pt: "Como você se machucou? Toque na resposta.",
+    options: [
+      { ja: "転んだ", en: "I fell down", zhCN: "摔倒了", zhTW: "跌倒了", ko: "넘어졌어요", vi: "Bị ngã", pt: "Eu caí" },
+      { ja: "ぶつけた", en: "I hit it on something", zhCN: "撞到了", zhTW: "撞到了", ko: "부딪혔어요", vi: "Bị va đập", pt: "Bati em algo" },
+      { ja: "スポーツ中に痛めた", en: "During sports", zhCN: "运动时受伤", zhTW: "運動時受傷", ko: "운동 중에 다쳤어요", vi: "Khi chơi thể thao", pt: "Praticando esporte" },
+      { ja: "交通事故", en: "Traffic accident", zhCN: "交通事故", zhTW: "交通事故", ko: "교통사고", vi: "Tai nạn giao thông", pt: "Acidente de trânsito" },
+      { ja: "重い物を持った", en: "Lifting something heavy", zhCN: "搬重物时", zhTW: "搬重物時", ko: "무거운 것을 들다가", vi: "Khi nhấc vật nặng", pt: "Levantando algo pesado" },
+      { ja: "仕事中に痛めた", en: "At work", zhCN: "工作时受伤", zhTW: "工作時受傷", ko: "일하다가 다쳤어요", vi: "Khi làm việc", pt: "No trabalho" },
+      { ja: "特に思い当たらない", en: "Nothing in particular", zhCN: "没有特别的原因", zhTW: "沒有特別的原因", ko: "특별한 계기가 없어요", vi: "Không rõ nguyên nhân", pt: "Nada em particular" },
+    ] },
+  { cat: "部位・きっかけ", type: "q", ja: "けがをした瞬間、「ブチッ」「ポキッ」という音や感覚はありましたか？",
+    en: "When you got injured, did you hear or feel a pop or snap?", zhCN: "受伤的瞬间，有没有听到或感觉到“啪”的一声？", zhTW: "受傷的瞬間，有沒有聽到或感覺到「啪」的一聲？", ko: "다칠 때 '뚝' 하는 소리나 느낌이 있었나요?", vi: "Lúc bị thương, anh/chị có nghe hoặc cảm thấy tiếng 'rắc' không?", pt: "Na hora da lesão, você ouviu ou sentiu um estalo?" },
+
+  // 痛みの様子
+  { cat: "痛みの様子", type: "pain", ja: "痛みの強さを10段階で教えてください。（0=痛くない、10=最悪の痛み）",
+    en: "On a scale of 0 to 10, how strong is your pain? (0 = no pain, 10 = worst pain)", zhCN: "请用0到10表示疼痛的程度。（0=不痛，10=最痛）", zhTW: "請用0到10表示疼痛的程度。（0=不痛，10=最痛）", ko: "통증의 정도를 0에서 10으로 알려 주세요. (0=안 아픔, 10=가장 심한 통증)", vi: "Vui lòng cho biết mức độ đau từ 0 đến 10. (0 = không đau, 10 = đau nhất)", pt: "Em uma escala de 0 a 10, qual a intensidade da sua dor? (0 = sem dor, 10 = pior dor)" },
+  { cat: "痛みの様子", type: "choice", ja: "どんな痛みですか？当てはまるものをタッチしてください。",
+    en: "What kind of pain is it? Please touch the answer.", zhCN: "是什么样的痛？请触摸符合的选项。", zhTW: "是什麼樣的痛？請觸摸符合的選項。", ko: "어떤 통증인가요? 해당하는 것을 터치해 주세요.", vi: "Đau kiểu như thế nào? Vui lòng chạm vào câu trả lời.", pt: "Que tipo de dor é? Toque na resposta.",
+    options: [
+      { ja: "ずきずきする", en: "Throbbing", zhCN: "一跳一跳地痛", zhTW: "一跳一跳地痛", ko: "욱신욱신해요", vi: "Đau nhói theo nhịp", pt: "Latejante" },
+      { ja: "ビリビリしびれるような", en: "Tingling, like electricity", zhCN: "麻麻的，像过电", zhTW: "麻麻的，像過電", ko: "저리고 찌릿찌릿해요", vi: "Tê như điện giật", pt: "Formigando, como choque" },
+      { ja: "鋭い痛み", en: "Sharp pain", zhCN: "刺痛", zhTW: "刺痛", ko: "날카로운 통증", vi: "Đau nhói buốt", pt: "Dor aguda" },
+      { ja: "鈍い痛み", en: "Dull pain", zhCN: "钝痛", zhTW: "鈍痛", ko: "둔한 통증", vi: "Đau âm ỉ", pt: "Dor surda" },
+      { ja: "締め付けられるような", en: "Squeezing, tight", zhCN: "紧绷、被勒紧的感觉", zhTW: "緊繃、被勒緊的感覺", ko: "조이는 듯한 통증", vi: "Như bị bóp chặt", pt: "Como um aperto" },
+    ] },
+  { cat: "痛みの様子", type: "choice", ja: "どんな時に痛みますか？当てはまるものをタッチしてください。",
+    en: "When does it hurt? Please touch the answer.", zhCN: "什么时候会痛？请触摸符合的选项。", zhTW: "什麼時候會痛？請觸摸符合的選項。", ko: "언제 아프세요? 해당하는 것을 터치해 주세요.", vi: "Khi nào thì đau? Vui lòng chạm vào câu trả lời.", pt: "Quando dói? Toque na resposta.",
+    options: [
+      { ja: "動かすと痛い", en: "When I move it", zhCN: "活动时痛", zhTW: "活動時痛", ko: "움직일 때 아파요", vi: "Khi cử động", pt: "Quando movimento" },
+      { ja: "じっとしていても痛い", en: "Even at rest", zhCN: "不动也痛", zhTW: "不動也痛", ko: "가만히 있어도 아파요", vi: "Cả khi nghỉ ngơi", pt: "Mesmo em repouso" },
+      { ja: "夜、寝ている時に痛い", en: "At night, while sleeping", zhCN: "夜里睡觉时痛", zhTW: "夜裡睡覺時痛", ko: "밤에 잘 때 아파요", vi: "Ban đêm khi ngủ", pt: "À noite, dormindo" },
+      { ja: "歩くと痛い", en: "When walking", zhCN: "走路时痛", zhTW: "走路時痛", ko: "걸을 때 아파요", vi: "Khi đi bộ", pt: "Ao caminhar" },
+      { ja: "朝起きた時に痛い", en: "When I wake up in the morning", zhCN: "早上起床时痛", zhTW: "早上起床時痛", ko: "아침에 일어날 때 아파요", vi: "Buổi sáng khi thức dậy", pt: "Ao acordar de manhã" },
+    ] },
+  { cat: "痛みの様子", type: "q", ja: "押すと痛みますか？",
+    en: "Does it hurt when pressed?", zhCN: "按压时会痛吗？", zhTW: "按壓時會痛嗎？", ko: "누르면 아프세요?", vi: "Khi ấn vào có đau không?", pt: "Dói quando aperta?" },
+
+  // 経過
+  { cat: "経過", type: "choice", ja: "いつから痛みますか？当てはまるものをタッチしてください。",
+    en: "Since when has it hurt? Please touch the answer.", zhCN: "从什么时候开始痛的？请触摸符合的选项。", zhTW: "從什麼時候開始痛的？請觸摸符合的選項。", ko: "언제부터 아프셨나요? 해당하는 것을 터치해 주세요.", vi: "Đau từ khi nào? Vui lòng chạm vào câu trả lời.", pt: "Desde quando dói? Toque na resposta.",
+    options: [
+      { ja: "今日から", en: "Since today", zhCN: "今天", zhTW: "今天", ko: "오늘부터", vi: "Từ hôm nay", pt: "Desde hoje" },
+      { ja: "昨日から", en: "Since yesterday", zhCN: "昨天", zhTW: "昨天", ko: "어제부터", vi: "Từ hôm qua", pt: "Desde ontem" },
+      { ja: "2〜3日前から", en: "2–3 days ago", zhCN: "两三天前", zhTW: "兩三天前", ko: "2~3일 전부터", vi: "2–3 ngày trước", pt: "Há 2–3 dias" },
+      { ja: "約1週間前から", en: "About a week ago", zhCN: "大约一周前", zhTW: "大約一週前", ko: "약 1주일 전부터", vi: "Khoảng 1 tuần trước", pt: "Há cerca de 1 semana" },
+      { ja: "約1か月前から", en: "About a month ago", zhCN: "大约一个月前", zhTW: "大約一個月前", ko: "약 1개월 전부터", vi: "Khoảng 1 tháng trước", pt: "Há cerca de 1 mês" },
+      { ja: "それ以上前から", en: "Longer than that", zhCN: "更早以前", zhTW: "更早以前", ko: "그 이전부터", vi: "Lâu hơn nữa", pt: "Há mais tempo" },
+    ] },
+  { cat: "経過", type: "q", ja: "痛みはだんだん強くなっていますか？",
+    en: "Is the pain getting worse?", zhCN: "疼痛在逐渐加重吗？", zhTW: "疼痛在逐漸加重嗎？", ko: "통증이 점점 심해지고 있나요?", vi: "Cơn đau có đang nặng dần lên không?", pt: "A dor está piorando?" },
+  { cat: "経過", type: "q", ja: "以前にも同じ場所を痛めたことがありますか？",
+    en: "Have you injured the same place before?", zhCN: "以前同一个地方受过伤吗？", zhTW: "以前同一個地方受過傷嗎？", ko: "이전에도 같은 곳을 다친 적이 있나요?", vi: "Trước đây anh/chị đã từng bị đau ở chỗ này chưa?", pt: "Você já machucou o mesmo lugar antes?" },
+  { cat: "経過", type: "q", ja: "痛み止めは飲みましたか？",
+    en: "Have you taken any painkillers?", zhCN: "您吃过止痛药了吗？", zhTW: "您吃過止痛藥了嗎？", ko: "진통제를 드셨나요?", vi: "Anh/chị đã uống thuốc giảm đau chưa?", pt: "Você tomou algum analgésico?" },
+
+  // しびれ・動き
+  { cat: "しびれ・動き", type: "q", ja: "しびれはありますか？",
+    en: "Do you have any numbness or tingling?", zhCN: "有麻木的感觉吗？", zhTW: "有麻木的感覺嗎？", ko: "저린 느낌이 있나요?", vi: "Anh/chị có bị tê không?", pt: "Você sente dormência ou formigamento?" },
+  { cat: "しびれ・動き", type: "body", recordLabel: "しびれの部位",
+    ja: "しびれている場所を、絵か言葉でタッチして教えてください。",
+    en: "Where is the numbness? Please touch the picture or the words.", zhCN: "哪里发麻？请触摸图片或文字。", zhTW: "哪裡發麻？請觸摸圖片或文字。", ko: "저린 곳을 그림이나 단어로 터치해 주세요.", vi: "Chỗ nào bị tê? Vui lòng chạm vào hình hoặc chữ.", pt: "Onde está a dormência? Toque na figura ou nas palavras." },
+  { cat: "しびれ・動き", type: "q", ja: "手や足に力が入りにくいですか？",
+    en: "Is it hard to put strength into your hands or legs?", zhCN: "手或脚使不上力吗？", zhTW: "手或腳使不上力嗎？", ko: "손이나 다리에 힘이 잘 안 들어가나요?", vi: "Tay hoặc chân có bị yếu, khó dùng sức không?", pt: "Está difícil fazer força com as mãos ou as pernas?" },
+  { cat: "しびれ・動き", type: "q", ja: "その関節を動かすことはできますか？",
+    en: "Can you move that joint?", zhCN: "那个关节能活动吗？", zhTW: "那個關節能活動嗎？", ko: "그 관절을 움직일 수 있나요?", vi: "Anh/chị có cử động được khớp đó không?", pt: "Você consegue mover essa articulação?" },
+  { cat: "しびれ・動き", type: "q", ja: "歩くことはできますか？",
+    en: "Are you able to walk?", zhCN: "能走路吗？", zhTW: "能走路嗎？", ko: "걸을 수 있나요?", vi: "Anh/chị có đi lại được không?", pt: "Você consegue andar?" },
+
+  // 既往歴・薬
+  { cat: "既往歴・薬", type: "q", ja: "今までに骨折したことがありますか？",
+    en: "Have you ever broken a bone?", zhCN: "您以前骨折过吗？", zhTW: "您以前骨折過嗎？", ko: "지금까지 골절된 적이 있나요?", vi: "Anh/chị đã từng bị gãy xương chưa?", pt: "Você já fraturou algum osso?" },
+  { cat: "既往歴・薬", type: "choice", ja: "次の病気はありますか？当てはまるものをタッチしてください。",
+    en: "Do you have any of these conditions? Please touch the answer.", zhCN: "您有以下疾病吗？请触摸符合的选项。", zhTW: "您有以下疾病嗎？請觸摸符合的選項。", ko: "다음 질환이 있으신가요? 해당하는 것을 터치해 주세요.", vi: "Anh/chị có bệnh nào sau đây không? Vui lòng chạm vào câu trả lời.", pt: "Você tem alguma destas doenças? Toque na resposta.",
+    options: [
+      { ja: "糖尿病", en: "Diabetes", zhCN: "糖尿病", zhTW: "糖尿病", ko: "당뇨병", vi: "Tiểu đường", pt: "Diabetes" },
+      { ja: "高血圧", en: "High blood pressure", zhCN: "高血压", zhTW: "高血壓", ko: "고혈압", vi: "Cao huyết áp", pt: "Pressão alta" },
+      { ja: "骨粗しょう症", en: "Osteoporosis", zhCN: "骨质疏松症", zhTW: "骨質疏鬆症", ko: "골다공증", vi: "Loãng xương", pt: "Osteoporose" },
+      { ja: "心臓の病気", en: "Heart disease", zhCN: "心脏病", zhTW: "心臟病", ko: "심장 질환", vi: "Bệnh tim", pt: "Doença cardíaca" },
+      { ja: "どれもない", en: "None of these", zhCN: "都没有", zhTW: "都沒有", ko: "모두 없어요", vi: "Không có bệnh nào", pt: "Nenhuma delas" },
+    ] },
+  { cat: "既往歴・薬", type: "q", ja: "血をサラサラにする薬（抗凝固薬）を飲んでいますか？",
+    en: "Are you taking any blood thinners (anticoagulants)?", zhCN: "您在服用抗凝血药（稀释血液的药）吗？", zhTW: "您在服用抗凝血藥（稀釋血液的藥）嗎？", ko: "혈전 예방약(피를 묽게 하는 약)을 드시고 있나요?", vi: "Anh/chị có đang uống thuốc chống đông máu không?", pt: "Você toma algum anticoagulante (remédio para afinar o sangue)?" },
+  { cat: "既往歴・薬", type: "q", ja: "薬や食べ物のアレルギーはありますか？",
+    en: "Do you have any allergies to medicines or foods?", zhCN: "您对药物或食物过敏吗？", zhTW: "您對藥物或食物過敏嗎？", ko: "약이나 음식에 알레르기가 있나요?", vi: "Anh/chị có bị dị ứng với thuốc hoặc thức ăn không?", pt: "Você tem alergia a algum medicamento ou alimento?" },
+  { cat: "既往歴・薬", type: "q", ja: "妊娠している可能性はありますか？（レントゲンの前に確認します）",
+    en: "Is there any possibility that you are pregnant? (We check this before the X-ray.)", zhCN: "您有怀孕的可能吗？（拍X光前需要确认）", zhTW: "您有懷孕的可能嗎？（拍X光前需要確認）", ko: "임신 가능성이 있나요? (엑스레이 촬영 전에 확인합니다)", vi: "Anh/chị có khả năng đang mang thai không? (Cần xác nhận trước khi chụp X-quang)", pt: "Existe a possibilidade de você estar grávida? (Verificamos antes do raio-X.)" },
+  { cat: "既往歴・薬", type: "q", ja: "現在、飲んでいる薬はありますか？お薬手帳はお持ちですか？",
+    en: "Are you currently taking any medication? Do you have a medicine record book?", zhCN: "您目前在服用什么药吗？有用药手册吗？", zhTW: "您目前在服用什麼藥嗎？有用藥手冊嗎？", ko: "현재 복용 중인 약이 있나요? 약 수첩을 가지고 계신가요?", vi: "Hiện anh/chị có đang uống thuốc gì không? Có sổ tay thuốc không?", pt: "Você está tomando algum medicamento? Tem uma caderneta de medicamentos?" },
+
+  // 検査・処置
+  { cat: "検査・処置", type: "info", ja: "レントゲンを撮ります。金属やアクセサリーを外してください。",
+    en: "We will take an X-ray. Please remove any metal items and accessories.", zhCN: "现在拍X光。请取下金属物品和饰品。", zhTW: "現在拍X光。請取下金屬物品和飾品。", ko: "엑스레이를 찍겠습니다. 금속이나 액세서리를 빼 주세요.", vi: "Chúng tôi sẽ chụp X-quang. Vui lòng tháo đồ kim loại và trang sức.", pt: "Vamos fazer um raio-X. Retire objetos de metal e acessórios." },
+  { cat: "検査・処置", type: "info", ja: "より詳しく調べるため、MRI検査が必要です。",
+    en: "We need an MRI scan to examine this in more detail.", zhCN: "为了更详细地检查，需要做核磁共振（MRI）。", zhTW: "為了更詳細地檢查，需要做核磁共振（MRI）。", ko: "더 자세히 알아보기 위해 MRI 검사가 필요합니다.", vi: "Cần chụp MRI để kiểm tra kỹ hơn.", pt: "Precisamos de uma ressonância magnética para examinar melhor." },
+  { cat: "検査・処置", type: "info", ja: "診察します。こちらに横になってください。",
+    en: "I will examine you now. Please lie down here.", zhCN: "现在开始诊察。请躺在这里。", zhTW: "現在開始診察。請躺在這裡。", ko: "진찰하겠습니다. 여기에 누워 주세요.", vi: "Bây giờ tôi sẽ khám. Vui lòng nằm xuống đây.", pt: "Vou examiná-lo agora. Por favor, deite-se aqui." },
+  { cat: "検査・処置", type: "info", ja: "痛みを抑える注射をします。少しチクッとします。",
+    en: "I will give you an injection for the pain. You will feel a small prick.", zhCN: "现在打止痛针。会有一点刺痛。", zhTW: "現在打止痛針。會有一點刺痛。", ko: "통증을 줄이는 주사를 놓겠습니다. 살짝 따끔합니다.", vi: "Tôi sẽ tiêm thuốc giảm đau. Sẽ hơi nhói một chút.", pt: "Vou aplicar uma injeção para a dor. Você sentirá uma picadinha." },
+  { cat: "検査・処置", type: "info", ja: "ギプス（シーネ）で固定します。濡らさないでください。",
+    en: "We will put on a cast (splint). Please keep it dry.", zhCN: "用石膏（夹板）固定。请不要弄湿。", zhTW: "用石膏（副木）固定。請不要弄濕。", ko: "깁스(부목)로 고정하겠습니다. 물에 젖지 않게 해 주세요.", vi: "Chúng tôi sẽ bó bột (nẹp) cố định. Vui lòng giữ khô, không để ướt.", pt: "Vamos imobilizar com gesso (tala). Não molhe, por favor." },
+  { cat: "検査・処置", type: "info", ja: "湿布と痛み止めを出します。",
+    en: "I will prescribe pain-relief patches and painkillers.", zhCN: "给您开镇痛贴和止痛药。", zhTW: "給您開鎮痛貼布和止痛藥。", ko: "파스와 진통제를 처방해 드리겠습니다.", vi: "Tôi sẽ kê miếng dán giảm đau và thuốc giảm đau.", pt: "Vou receitar adesivos analgésicos e remédios para dor." },
+  { cat: "検査・処置", type: "info", ja: "リハビリ（理学療法）を行っていきましょう。",
+    en: "Let's start rehabilitation (physical therapy).", zhCN: "我们开始做康复治疗（理疗）吧。", zhTW: "我們開始做復健（物理治療）吧。", ko: "재활 치료(물리치료)를 시작합시다.", vi: "Chúng ta sẽ bắt đầu tập phục hồi chức năng (vật lý trị liệu).", pt: "Vamos começar a reabilitação (fisioterapia)." },
+
+  // 説明・指示
+  { cat: "説明・指示", type: "info", ja: "骨折しています。",
+    en: "You have a fracture (broken bone).", zhCN: "骨折了。", zhTW: "骨折了。", ko: "골절입니다.", vi: "Anh/chị bị gãy xương.", pt: "Você tem uma fratura." },
+  { cat: "説明・指示", type: "info", ja: "骨には異常ありません。",
+    en: "There is no problem with the bone.", zhCN: "骨头没有异常。", zhTW: "骨頭沒有異常。", ko: "뼈에는 이상이 없습니다.", vi: "Xương không có vấn đề gì.", pt: "Não há nenhum problema no osso." },
+  { cat: "説明・指示", type: "info", ja: "捻挫（じん帯の損傷）です。",
+    en: "It is a sprain (ligament injury).", zhCN: "是扭伤（韧带损伤）。", zhTW: "是扭傷（韌帶損傷）。", ko: "염좌(인대 손상)입니다.", vi: "Đây là bong gân (tổn thương dây chằng).", pt: "É uma entorse (lesão de ligamento)." },
+  { cat: "説明・指示", type: "info", ja: "患部を冷やして、できるだけ安静にしてください。",
+    en: "Please ice the injured area and rest it as much as possible.", zhCN: "请冰敷患处，尽量休息。", zhTW: "請冰敷患處，盡量休息。", ko: "아픈 부위를 차갑게 하고, 되도록 안정을 취하세요.", vi: "Vui lòng chườm lạnh chỗ đau và nghỉ ngơi càng nhiều càng tốt.", pt: "Aplique gelo no local e descanse o máximo possível." },
+  { cat: "説明・指示", type: "info", ja: "重い物を持ったり、激しい運動は控えてください。",
+    en: "Please avoid lifting heavy things and intense exercise.", zhCN: "请不要提重物，避免剧烈运动。", zhTW: "請不要提重物，避免劇烈運動。", ko: "무거운 것을 들거나 심한 운동은 피하세요.", vi: "Vui lòng tránh nhấc vật nặng và vận động mạnh.", pt: "Evite levantar peso e exercícios intensos." },
+  { cat: "説明・指示", type: "info", ja: "痛みやしびれが強くなったら、すぐに来てください。",
+    en: "If the pain or numbness gets worse, please come back immediately.", zhCN: "如果疼痛或麻木加重，请立即就诊。", zhTW: "如果疼痛或麻木加重，請立即就診。", ko: "통증이나 저림이 심해지면 바로 다시 오세요.", vi: "Nếu đau hoặc tê nặng hơn, vui lòng quay lại ngay.", pt: "Se a dor ou a dormência piorar, volte imediatamente." },
+  { cat: "説明・指示", type: "info", ja: "1週間後にもう一度来てください。経過を見ます。",
+    en: "Please come back in one week. We will check your progress.", zhCN: "请一周后再来复诊，观察恢复情况。", zhTW: "請一週後再來複診，觀察恢復情況。", ko: "1주일 후에 다시 와 주세요. 경과를 보겠습니다.", vi: "Vui lòng quay lại sau 1 tuần để theo dõi tiến triển.", pt: "Volte em uma semana para acompanharmos a evolução." },
+
+  // 会計・終わり
+  { cat: "会計・終わり", type: "info", ja: "お会計は受付でお願いします。",
+    en: "Please pay at the reception desk.", zhCN: "请到挂号处付款。", zhTW: "請到掛號處付款。", ko: "수납은 접수처에서 해 주세요.", vi: "Vui lòng thanh toán tại quầy tiếp tân.", pt: "Por favor, pague na recepção." },
+  { cat: "会計・終わり", type: "info", ja: "こちらが処方箋です。薬局でお薬を受け取ってください。",
+    en: "This is your prescription. Please pick up your medicine at the pharmacy.", zhCN: "这是处方。请到药店领取药物。", zhTW: "這是處方箋。請到藥局領取藥物。", ko: "이것이 처방전입니다. 약국에서 약을 받아 가세요.", vi: "Đây là đơn thuốc. Vui lòng nhận thuốc tại nhà thuốc.", pt: "Esta é a sua receita. Retire o medicamento na farmácia." },
+  { cat: "会計・終わり", type: "info", ja: "お大事にしてください。",
+    en: "Please take care. Get well soon.", zhCN: "请多保重。", zhTW: "請多保重。", ko: "몸조리 잘하세요.", vi: "Chúc anh/chị mau khỏe.", pt: "Cuide-se bem. Melhoras!" },
+];
+
+// ===== 状態 =====
+let currentLang = LANGS[0];
+let currentCat = CATEGORIES[0];
+let currentPhrase = null;
+let bodySelections = [];   // 身体図で選んだ部位
+let pendingPart = null;    // 左右待ちの部位
+const log = [];
+
+// ===== 言語バー =====
+const langBar = document.getElementById("langBar");
+LANGS.forEach(l => {
+  const b = document.createElement("button");
+  b.className = "lang-btn" + (l === currentLang ? " active" : "");
+  b.textContent = l.label;
+  b.onclick = () => {
+    currentLang = l;
+    document.querySelectorAll(".lang-btn").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    renderPhrases();
+  };
+  langBar.appendChild(b);
+});
+
+// ===== カテゴリバー =====
+const catBar = document.getElementById("catBar");
+CATEGORIES.forEach(c => {
+  const b = document.createElement("button");
+  b.className = "cat-btn" + (c === currentCat ? " active" : "");
+  b.textContent = c;
+  b.onclick = () => {
+    currentCat = c;
+    document.querySelectorAll(".cat-btn").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    renderPhrases();
+  };
+  catBar.appendChild(b);
+});
+
+// ===== フレーズ一覧 =====
+const TYPE_BADGE = { q: "はい/いいえ", choice: "選択肢", body: "身体図", pain: "痛みスケール", info: "伝える" };
+function renderPhrases() {
+  const list = document.getElementById("phraseList");
+  list.innerHTML = "";
+  PHRASES.filter(p => p.cat === currentCat).forEach(p => {
+    const card = document.createElement("div");
+    card.className = "phrase-card";
+    card.innerHTML = `<div><span class="badge">${TYPE_BADGE[p.type]}</span><div class="ja">${p.ja}</div><div class="trans">${p[currentLang.code]}</div></div><div class="arrow">›</div>`;
+    card.onclick = () => openModal(p);
+    list.appendChild(card);
+  });
+}
+
+// ===== モーダル共通 =====
+const overlay = document.getElementById("modalOverlay");
+
+const painScale = document.getElementById("painScale");
+for (let i = 0; i <= 10; i++) {
+  const b = document.createElement("button");
+  b.className = "pain-num";
+  b.textContent = i;
+  b.onclick = () => recordAnswer(`痛みの強さ ${i}/10`);
+  painScale.appendChild(b);
+}
+
+function openModal(p) {
+  currentPhrase = p;
+  bodySelections = [];
+  pendingPart = null;
+
+  document.getElementById("modalJa").textContent = p.ja;
+  document.getElementById("modalText").textContent = p[currentLang.code];
+
+  const ans = ANSWERS[currentLang.code];
+  document.getElementById("btnYes").innerHTML = `${ans.yes}<small>はい</small>`;
+  document.getElementById("btnNo").innerHTML = `${ans.no}<small>いいえ</small>`;
+  document.getElementById("btnUnknown").innerHTML = `${ans.unknown}<small>わかりません</small>`;
+
+  document.getElementById("answerRow").style.display = p.type === "q" ? "flex" : "none";
+  painScale.classList.toggle("show", p.type === "pain");
+
+  // 選択肢
+  const grid = document.getElementById("choiceGrid");
+  grid.classList.toggle("show", p.type === "choice");
+  grid.innerHTML = "";
+  if (p.type === "choice") {
+    p.options.forEach(opt => {
+      const b = document.createElement("button");
+      b.className = "choice-btn";
+      b.innerHTML = `${opt[currentLang.code]}<small>${opt.ja}</small>`;
+      b.onclick = () => recordAnswer(opt.ja);
+      grid.appendChild(b);
+    });
+  }
+
+  // 身体図
+  document.getElementById("bodyArea").classList.toggle("show", p.type === "body");
+  if (p.type === "body") renderBodyArea();
+
+  overlay.classList.add("show");
+  speak();
+}
+
+function closeModal() {
+  overlay.classList.remove("show");
+  speechSynthesis.cancel();
+}
+document.getElementById("closeModal").onclick = closeModal;
+overlay.addEventListener("click", e => { if (e.target === overlay) closeModal(); });
+
+// ===== 読み上げ（聞き取りやすい声を選択） =====
+function speak() {
+  if (!currentPhrase) return;
+  speakText(currentPhrase[currentLang.code], currentLang);
+}
+
+function speakText(text, lang) {
+  if (!("speechSynthesis" in window) || !text) return;
+  speechSynthesis.cancel();
+  let spoken = false;
+  const trySpeak = () => {
+    if (spoken) return;
+    spoken = true;
+    const v = pickVoice(lang);
+    if (!v) {
+      // 該当言語の声がない端末では、既定の声（日本語読み）で誤読させない
+      showToast(`この端末に ${lang.label} の音声が入っていません。⚙️音声設定の案内から追加してください`);
+      return;
+    }
+    const u = new SpeechSynthesisUtterance(text);
+    u.voice = v;
+    u.lang = v.lang;   // 声と言語を必ず一致させる
+    u.rate = 0.85;     // ゆっくりめ
+    u.pitch = 1.05;
+    speechSynthesis.speak(u);
+  };
+  if (!speechSynthesis.getVoices().length) {
+    // 声リストが非同期で届くブラウザでは、届いてから再生
+    speechSynthesis.onvoiceschanged = trySpeak;
+    setTimeout(trySpeak, 500);
+  } else {
+    trySpeak();
+  }
+}
+document.getElementById("speakBtn").onclick = speak;
+
+// ===== 身体図 =====
+function renderBodyArea() {
+  const wrap = document.getElementById("bodySvgWrap");
+  let dots = "";
+  BODY_PARTS.forEach((part, pi) => {
+    part.dots.forEach(([x, y]) => {
+      dots += `<circle class="body-dot" cx="${x}" cy="${y}" r="13" data-pi="${pi}"></circle>`;
+    });
+  });
+  wrap.innerHTML = `
+  <svg viewBox="0 0 220 440" xmlns="http://www.w3.org/2000/svg">
+    <circle class="body-outline" cx="110" cy="36" r="22"/>
+    <rect class="body-outline" x="101" y="56" width="18" height="14" rx="4"/>
+    <path class="body-outline" d="M78 74 h64 a8 8 0 0 1 8 8 v104 a8 8 0 0 1 -8 8 h-64 a8 8 0 0 1 -8 -8 v-104 a8 8 0 0 1 8 -8 z"/>
+    <path class="body-outline" d="M76 80 L52 162 L45 232 L57 234 L66 166 L84 96 Z"/>
+    <path class="body-outline" d="M144 80 L168 162 L175 232 L163 234 L154 166 L136 96 Z"/>
+    <path class="body-outline" d="M82 196 L78 300 L80 388 L96 388 L98 300 L104 200 Z"/>
+    <path class="body-outline" d="M138 196 L142 300 L140 388 L124 388 L122 300 L116 200 Z"/>
+    <path class="body-outline" d="M78 390 h20 v8 a6 6 0 0 1 -6 6 h-20 a6 6 0 0 1 -6 -6 v-2 a6 6 0 0 1 6 -6 z"/>
+    <path class="body-outline" d="M122 390 h20 a6 6 0 0 1 6 6 v2 a6 6 0 0 1 -6 6 h-20 a6 6 0 0 1 -6 -6 v-2 z"/>
+    ${dots}
+  </svg>`;
+  wrap.querySelectorAll(".body-dot").forEach(dot => {
+    dot.addEventListener("click", () => selectPart(BODY_PARTS[+dot.dataset.pi]));
+  });
+
+  const list = document.getElementById("partList");
+  list.innerHTML = "";
+  BODY_PARTS.forEach(part => {
+    const b = document.createElement("button");
+    b.className = "part-btn";
+    b.innerHTML = `${part[currentLang.code]}<small>${part.ja}</small>`;
+    b.onclick = () => selectPart(part);
+    list.appendChild(b);
+  });
+
+  document.getElementById("sideRow").classList.remove("show");
+  updateChips();
+  const doneBtn = document.getElementById("doneBtn");
+  doneBtn.innerHTML = `✓ ${ANSWERS[currentLang.code].done}<small>選択おわり</small>`;
+  doneBtn.onclick = finishBodySelection;
+}
+
+function selectPart(part) {
+  if (part.sided) {
+    pendingPart = part;
+    const row = document.getElementById("sideRow");
+    row.innerHTML = `<div class="side-label">${part[currentLang.code]}（${part.ja}）</div>`;
+    SIDES.forEach(s => {
+      const b = document.createElement("button");
+      b.className = "side-btn";
+      b.innerHTML = `${s[currentLang.code]}<small>${s.ja}</small>`;
+      b.onclick = () => {
+        bodySelections.push(`${s.ja}の${part.ja}`);
+        pendingPart = null;
+        row.classList.remove("show");
+        updateChips();
+      };
+      row.appendChild(b);
+    });
+    row.classList.add("show");
+  } else {
+    if (!bodySelections.includes(part.ja)) bodySelections.push(part.ja);
+    updateChips();
+  }
+}
+
+function updateChips() {
+  const box = document.getElementById("selChips");
+  box.innerHTML = "";
+  bodySelections.forEach((sel, i) => {
+    const c = document.createElement("span");
+    c.className = "chip";
+    c.textContent = sel;
+    c.onclick = () => { bodySelections.splice(i, 1); updateChips(); };
+    box.appendChild(c);
+  });
+  document.getElementById("doneBtn").classList.toggle("show", bodySelections.length > 0);
+}
+
+function finishBodySelection() {
+  if (!bodySelections.length) return;
+  recordAnswer(bodySelections.join("、"), currentPhrase.recordLabel);
+}
+
+// ===== 回答記録 =====
+function recordAnswer(answerJa, qLabel) {
+  log.push({ q: qLabel || currentPhrase.ja, a: answerJa, time: new Date() });
+  updateLog();
+  closeModal();
+}
+document.getElementById("btnYes").onclick = () => recordAnswer("はい");
+document.getElementById("btnNo").onclick = () => recordAnswer("いいえ");
+document.getElementById("btnUnknown").onclick = () => recordAnswer("わかりません");
+
+// ===== 履歴パネル =====
+const logPanel = document.getElementById("logPanel");
+document.getElementById("logToggle").onclick = () => logPanel.classList.toggle("show");
+document.getElementById("closeLog").onclick = () => logPanel.classList.remove("show");
+
+function updateLog() {
+  document.getElementById("logCount").textContent = log.length;
+  const box = document.getElementById("logItems");
+  if (!log.length) {
+    box.innerHTML = '<div class="log-empty">まだ記録がありません</div>';
+    return;
+  }
+  box.innerHTML = log.map(item => {
+    const t = item.time.toTimeString().slice(0, 5);
+    return `<div class="log-item"><div class="q">${item.q}</div><div class="a">→ ${item.a}　<small style="color:#8a95a3">(${t})</small></div></div>`;
+  }).join("");
+}
+
+// 誤タップ防止のため2回タップで削除（confirmはフリーズの原因になり得るので不使用）
+let clearArmed = false;
+document.getElementById("clearLog").onclick = (e) => {
+  if (!log.length) return;
+  if (!clearArmed) {
+    clearArmed = true;
+    e.target.textContent = "もう一度タップで削除";
+    setTimeout(() => { clearArmed = false; e.target.textContent = "全削除"; }, 3000);
+  } else {
+    log.length = 0;
+    updateLog();
+    clearArmed = false;
+    e.target.textContent = "全削除";
+    showToast("記録を削除しました");
+  }
+};
+
+// ===== SOAP =====
+// 質問への回答をカルテ用語に変換するための対応表
+const YN_TERMS = {
+  "けがをした瞬間、「ブチッ」「ポキッ」という音や感覚はありましたか？": { sec: "hpi", pos: "受傷時にポップ音あり", neg: "受傷時のポップ音なし" },
+  "押すと痛みますか？": { sec: "hpi", pos: "圧痛あり", neg: "圧痛なし" },
+  "痛みはだんだん強くなっていますか？": { sec: "hpi", pos: "症状は増悪傾向", neg: "増悪傾向なし" },
+  "以前にも同じ場所を痛めたことがありますか？": { sec: "hpi", pos: "同部位の受傷歴あり", neg: "同部位の受傷歴なし" },
+  "痛み止めは飲みましたか？": { sec: "hpi", pos: "鎮痛薬内服済み", neg: "鎮痛薬未使用" },
+  "しびれはありますか？": { sec: "assoc", pos: "しびれあり", neg: "しびれなし" },
+  "手や足に力が入りにくいですか？": { sec: "assoc", pos: "脱力感あり", neg: "脱力感なし" },
+  "その関節を動かすことはできますか？": { sec: "assoc", pos: "患部の自動運動可", neg: "患部の自動運動困難" },
+  "歩くことはできますか？": { sec: "assoc", pos: "歩行可", neg: "歩行困難" },
+  "今までに骨折したことがありますか？": { sec: "hx", pos: "骨折歴あり", neg: "骨折歴なし" },
+  "血をサラサラにする薬（抗凝固薬）を飲んでいますか？": { sec: "hx", pos: "抗凝固薬内服中", neg: "抗凝固薬なし" },
+  "薬や食べ物のアレルギーはありますか？": { sec: "hx", pos: "アレルギーあり（要詳細確認）", neg: "アレルギーなし" },
+  "妊娠している可能性はありますか？（レントゲンの前に確認します）": { sec: "hx", pos: "妊娠の可能性あり", neg: "妊娠の可能性なし" },
+  "現在、飲んでいる薬はありますか？お薬手帳はお持ちですか？": { sec: "hx", pos: "常用薬あり（お薬手帳参照）", neg: "常用薬なし" },
+};
+const MECHANISM_TERMS = {
+  "転んだ": "転倒", "ぶつけた": "打撲（ぶつけた）", "スポーツ中に痛めた": "スポーツ中の受傷",
+  "交通事故": "交通事故", "重い物を持った": "重量物挙上時", "仕事中に痛めた": "作業中の受傷",
+  "特に思い当たらない": "明らかな誘因なし",
+};
+const TIMING_TERMS = {
+  "動かすと痛い": "動作時", "じっとしていても痛い": "安静時も疼痛", "夜、寝ている時に痛い": "夜間痛あり",
+  "歩くと痛い": "歩行時", "朝起きた時に痛い": "起床時",
+};
+const Q_MECHANISM = "何をして痛めましたか？当てはまるものをタッチしてください。";
+const Q_QUALITY  = "どんな痛みですか？当てはまるものをタッチしてください。";
+const Q_TIMING   = "どんな時に痛みますか？当てはまるものをタッチしてください。";
+const Q_ONSET    = "いつから痛みますか？当てはまるものをタッチしてください。";
+const Q_DISEASE  = "次の病気はありますか？当てはまるものをタッチしてください。";
+const Q_SKIP_ADMIN = ["こんにちは。日本語は話せますか？", "保険証またはパスポートをお持ちですか？"];
+
+function summarizeLog() {
+  const parts = [], numbParts = [], mech = [], quality = [], timing = [], onset = [], disease = [];
+  const hpi = [], assoc = [], hx = [], other = [];
+  let nrs = null;
+
+  log.forEach(item => {
+    if (item.q === "自由会話") { other.push(item.a); return; }
+    if (item.q === "痛む部位") { parts.push(item.a); return; }
+    if (item.q === "しびれの部位") { numbParts.push(item.a); return; }
+    if (item.q.startsWith("痛みの強さを10段階")) { nrs = item.a.replace("痛みの強さ ", ""); return; }
+    if (item.q === Q_MECHANISM) { mech.push(MECHANISM_TERMS[item.a] || item.a); return; }
+    if (item.q === Q_QUALITY)  { quality.push(item.a); return; }
+    if (item.q === Q_TIMING)   { timing.push(TIMING_TERMS[item.a] || item.a); return; }
+    if (item.q === Q_ONSET)    { onset.push(item.a); return; }
+    if (item.q === Q_DISEASE)  { disease.push(item.a === "どれもない" ? "既往特記なし" : item.a); return; }
+    const term = YN_TERMS[item.q];
+    if (term) {
+      const phrase = item.a === "はい" ? term.pos : item.a === "いいえ" ? term.neg : `${term.pos.replace(/あり.*|済み.*|可$|中.*/, "")}（回答：わかりません）`;
+      ({ hpi, assoc, hx })[term.sec].push(phrase);
+      return;
+    }
+    if (Q_SKIP_ADMIN.includes(item.q)) return; // 受付事務項目はカルテに載せない
+    other.push(`${item.q} → ${item.a}`);
+  });
+
+  const lines = [];
+  if (parts.length) lines.push(`主訴：${[...new Set(parts)].join("、")}の疼痛`);
+
+  const hpiHead = [];
+  if (onset.length) hpiHead.push(`${[...new Set(onset)].join("、")}`);
+  if (mech.length) hpiHead.push(`${[...new Set(mech)].join("、")}により受傷`);
+  if (nrs) hpiHead.push(`NRS ${nrs}`);
+  if (quality.length) hpiHead.push(`${[...new Set(quality)].join("、")}痛み`);
+  if (timing.length) hpiHead.push(`${[...new Set(timing)].join("、")}に増悪`);
+  const hpiAll = [...hpiHead, ...hpi];
+  if (hpiAll.length) lines.push(`現病歴：${hpiAll.join("。")}。`);
+
+  const assocAll = [...assoc];
+  if (numbParts.length) assocAll.unshift(`しびれ部位：${[...new Set(numbParts)].join("、")}`);
+  if (assocAll.length) lines.push(`随伴症状：${assocAll.join("。")}。`);
+
+  const hxAll = [...new Set(disease), ...hx];
+  if (hxAll.length) lines.push(`既往・内服：${hxAll.join("。")}。`);
+
+  if (other.length) lines.push(`その他：${other.join("／")}`);
+  return lines;
+}
+
+function buildSoap() {
+  const d = new Date();
+  const dateStr = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${d.toTimeString().slice(0, 5)}`;
+  const lines = [];
+  lines.push(`■ 問診記録（多言語問診サポート）`);
+  lines.push(`日時：${dateStr}　　使用言語：${currentLang.label}`);
+  lines.push(`氏名：　　　　　　　　　ID：`);
+  lines.push(``);
+  lines.push(`【S】`);
+  const summary = summarizeLog();
+  if (summary.length) {
+    summary.forEach(l => lines.push(l));
+  } else {
+    lines.push(`（記録なし）`);
+  }
+  lines.push(``);
+  lines.push(`【O】客観的所見`);
+  lines.push(`視診・触診：`);
+  lines.push(`可動域・徒手検査：`);
+  lines.push(`画像所見（X-p / MRI）：`);
+  lines.push(``);
+  lines.push(`【A】評価・診断`);
+  lines.push(``);
+  lines.push(``);
+  lines.push(`【P】計画（処置・処方・指導・次回）`);
+  lines.push(``);
+  return lines.join("\n");
+}
+
+const soapOverlay = document.getElementById("soapOverlay");
+document.getElementById("soapBtn").onclick = () => {
+  document.getElementById("soapText").value = buildSoap();
+  soapOverlay.classList.add("show");
+  logPanel.classList.remove("show");
+};
+document.getElementById("closeSoap").onclick = () => soapOverlay.classList.remove("show");
+soapOverlay.addEventListener("click", e => { if (e.target === soapOverlay) soapOverlay.classList.remove("show"); });
+
+document.getElementById("copySoap").onclick = () => {
+  navigator.clipboard.writeText(document.getElementById("soapText").value)
+    .then(() => showToast("コピーしました。カルテ等に貼り付けられます。"))
+    .catch(() => showToast("コピーできませんでした。文面を選択して手動でコピーしてください。"));
+};
+
+document.getElementById("printSoap").onclick = () => {
+  const area = document.getElementById("printArea");
+  area.textContent = document.getElementById("soapText").value;
+  area.style.display = "block";
+  window.print();
+  area.style.display = "none";
+};
+
+// ===== 自由会話翻訳 =====
+const convOverlay = document.getElementById("convOverlay");
+const convSrc = document.getElementById("convSrc");
+const convDst = document.getElementById("convDst");
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let convDir = "out";   // out: 日本語→患者さんの言語, in: 患者さんの言語→日本語
+let lastConv = null;   // { src, out, dir }
+let activeRec = null;
+
+document.getElementById("convBtn").onclick = () => {
+  document.getElementById("convLangLabel").textContent = currentLang.label;
+  document.getElementById("micPtLabel").textContent = currentLang.label;
+  convDir = "out";
+  convSrc.value = "";
+  convDst.textContent = "";
+  lastConv = null;
+  convOverlay.classList.add("show");
+};
+document.getElementById("convClose").onclick = () => {
+  if (activeRec) { try { activeRec.stop(); } catch (e) {} }
+  speechSynthesis.cancel();
+  convOverlay.classList.remove("show");
+};
+convOverlay.addEventListener("click", e => { if (e.target === convOverlay) convOverlay.classList.remove("show"); });
+
+async function translateText(text, fromGt, toGt) {
+  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${fromGt}&tl=${toGt}&dt=t&q=${encodeURIComponent(text)}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("translate failed");
+  const data = await res.json();
+  return data[0].map(seg => seg[0]).join("");
+}
+
+async function convTranslate() {
+  const src = convSrc.value.trim();
+  if (!src) { showToast("翻訳する文章がありません"); return; }
+  const from = convDir === "out" ? JA_LANG : currentLang;
+  const to   = convDir === "out" ? currentLang : JA_LANG;
+  convDst.textContent = "翻訳中…";
+  try {
+    const out = await translateText(src, from.gt, to.gt);
+    convDst.textContent = out;
+    lastConv = { src, out, dir: convDir };
+    speakText(out, to);
+  } catch (e) {
+    convDst.textContent = "";
+    showToast("翻訳できませんでした。インターネット接続を確認してください");
+  }
+}
+document.getElementById("convTransBtn").onclick = convTranslate;
+
+function startRec(dir, btn) {
+  if (!SR) {
+    showToast("このブラウザでは音声入力が使えません。入力欄に文字で入力してください");
+    return;
+  }
+  if (activeRec) { try { activeRec.stop(); } catch (e) {} }
+  convDir = dir;
+  const rec = new SR();
+  activeRec = rec;
+  rec.lang = dir === "out" ? "ja-JP" : currentLang.voice;
+  rec.interimResults = false;
+  rec.maxAlternatives = 1;
+  rec.onstart = () => btn.classList.add("listening");
+  rec.onend = () => { btn.classList.remove("listening"); activeRec = null; };
+  rec.onerror = () => {
+    btn.classList.remove("listening");
+    activeRec = null;
+    showToast("聞き取れませんでした。もう一度お試しください");
+  };
+  rec.onresult = e => {
+    convSrc.value = e.results[0][0].transcript;
+    convTranslate();
+  };
+  rec.start();
+}
+document.getElementById("micJa").onclick = function () { startRec("out", this); };
+document.getElementById("micPt").onclick = function () { startRec("in", this); };
+
+document.getElementById("convSpeakBtn").onclick = () => {
+  if (!lastConv) { showToast("先に翻訳してください"); return; }
+  speakText(lastConv.out, lastConv.dir === "out" ? currentLang : JA_LANG);
+};
+
+document.getElementById("convLogBtn").onclick = () => {
+  if (!lastConv) { showToast("先に翻訳してください"); return; }
+  const line = lastConv.dir === "out"
+    ? `スタッフ「${lastConv.src}」`
+    : `患者「${lastConv.out}」（原文：${lastConv.src}）`;
+  log.push({ q: "自由会話", a: line, time: new Date() });
+  updateLog();
+  showToast("記録に残しました");
+};
+
+// ===== 音声設定 =====
+const voiceOverlay = document.getElementById("voiceOverlay");
+const VOICE_TEST_TEXT = {
+  en: "Hello. Where does it hurt? Please touch the picture or the words.",
+  zhCN: "您好。哪里痛？请触摸图片或文字。",
+  zhTW: "您好。哪裡痛？請觸摸圖片或文字。",
+  ko: "안녕하세요. 어디가 아프세요? 그림이나 단어를 터치해 주세요.",
+  vi: "Xin chào. Đau ở đâu? Vui lòng chạm vào hình hoặc chữ.",
+  pt: "Olá. Onde dói? Toque na figura ou nas palavras.",
+};
+
+function openVoiceSettings() {
+  document.getElementById("voiceLangLabel").textContent = currentLang.label;
+  const sel = document.getElementById("voiceSelect");
+  sel.innerHTML = "";
+  const voices = voicesForLang(currentLang);
+  if (!voices.length) {
+    sel.innerHTML = `<option>この端末に ${currentLang.label} の声が入っていません（下の案内からダウンロードしてください）</option>`;
+  } else {
+    const saved = localStorage.getItem(VOICE_PREF_KEY + currentLang.code);
+    const current = pickVoice(currentLang);
+    voices.forEach((v, i) => {
+      const opt = document.createElement("option");
+      opt.value = v.name;
+      opt.textContent = `${v.name}（${v.lang}）${i === 0 && !saved ? " ★おすすめ" : ""}`;
+      if (current && v.name === current.name) opt.selected = true;
+      sel.appendChild(opt);
+    });
+  }
+  voiceOverlay.classList.add("show");
+}
+document.getElementById("voiceSettingBtn").onclick = openVoiceSettings;
+
+document.getElementById("voiceTest").onclick = () => {
+  const name = document.getElementById("voiceSelect").value;
+  const v = speechSynthesis.getVoices().find(v => v.name === name);
+  if (!v) { showToast("再生できる声がありません"); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(VOICE_TEST_TEXT[currentLang.code]);
+  u.voice = v;
+  u.lang = v.lang;   // 声と言語を必ず一致させる
+  u.rate = 0.85;
+  speechSynthesis.speak(u);
+};
+
+document.getElementById("voiceSave").onclick = () => {
+  const name = document.getElementById("voiceSelect").value;
+  localStorage.setItem(VOICE_PREF_KEY + currentLang.code, name);
+  showToast(`${currentLang.label} の読み上げを「${name}」に設定しました`);
+  voiceOverlay.classList.remove("show");
+};
+
+document.getElementById("voiceClose").onclick = () => {
+  speechSynthesis.cancel();
+  voiceOverlay.classList.remove("show");
+};
+voiceOverlay.addEventListener("click", e => { if (e.target === voiceOverlay) voiceOverlay.classList.remove("show"); });
+
+renderPhrases();
+</script>
+</body>
+</html>
