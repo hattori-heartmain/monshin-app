@@ -473,6 +473,7 @@ function showToast(msg) {
 }
 // ===== 言語定義 =====
 const LANGS = [
+  { code: "ja",   label: "日本語",      voice: "ja-JP", gt: "ja" },
   { code: "en",   label: "English",    voice: "en-US", gt: "en" },
   { code: "zhCN", label: "中文(简体)",  voice: "zh-CN", gt: "zh-CN" },
   { code: "zhTW", label: "中文(繁體)",  voice: "zh-TW", gt: "zh-TW" },
@@ -550,6 +551,7 @@ if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => {};
 
 // 回答ボタン（患者さんの言語）
 const ANSWERS = {
+  ja:   { yes: "はい", no: "いいえ", unknown: "わかりません",    done: "選びおわり" },
   en:   { yes: "Yes",  no: "No",     unknown: "Not sure",       done: "Done" },
   zhCN: { yes: "是",   no: "不是",   unknown: "不清楚",          done: "选好了" },
   zhTW: { yes: "是",   no: "不是",   unknown: "不清楚",          done: "選好了" },
@@ -780,7 +782,8 @@ function renderPhrases() {
   PHRASES.filter(p => p.cat === currentCat).forEach(p => {
     const card = document.createElement("div");
     card.className = "phrase-card";
-    card.innerHTML = `<div><span class="badge">${TYPE_BADGE[p.type]}</span><div class="ja">${p.ja}</div><div class="trans">${p[currentLang.code]}</div></div><div class="arrow">›</div>`;
+    const trans = isJa() ? "" : `<div class="trans">${p[currentLang.code]}</div>`;
+    card.innerHTML = `<div><span class="badge">${TYPE_BADGE[p.type]}</span><div class="ja">${p.ja}</div>${trans}</div><div class="arrow">›</div>`;
     card.onclick = () => openModal(p);
     list.appendChild(card);
   });
@@ -788,6 +791,9 @@ function renderPhrases() {
 
 // ===== モーダル共通 =====
 const overlay = document.getElementById("modalOverlay");
+const isJa = () => currentLang.code === "ja";
+// 日本語モードでは訳語の併記をやめて大きく1つだけ表示する
+const bi = (main, sub) => isJa() ? main : `${main}<small>${sub}</small>`;
 
 const painScale = document.getElementById("painScale");
 for (let i = 0; i <= 10; i++) {
@@ -804,12 +810,13 @@ function openModal(p) {
   pendingPart = null;
 
   document.getElementById("modalJa").textContent = p.ja;
+  document.getElementById("modalJa").style.display = isJa() ? "none" : "";
   document.getElementById("modalText").textContent = p[currentLang.code];
 
   const ans = ANSWERS[currentLang.code];
-  document.getElementById("btnYes").innerHTML = `${ans.yes}<small>はい</small>`;
-  document.getElementById("btnNo").innerHTML = `${ans.no}<small>いいえ</small>`;
-  document.getElementById("btnUnknown").innerHTML = `${ans.unknown}<small>わかりません</small>`;
+  document.getElementById("btnYes").innerHTML = bi(ans.yes, "はい");
+  document.getElementById("btnNo").innerHTML = bi(ans.no, "いいえ");
+  document.getElementById("btnUnknown").innerHTML = bi(ans.unknown, "わかりません");
 
   document.getElementById("answerRow").style.display = p.type === "q" ? "flex" : "none";
   painScale.classList.toggle("show", p.type === "pain");
@@ -822,7 +829,7 @@ function openModal(p) {
     p.options.forEach(opt => {
       const b = document.createElement("button");
       b.className = "choice-btn";
-      b.innerHTML = `${opt[currentLang.code]}<small>${opt.ja}</small>`;
+      b.innerHTML = bi(opt[currentLang.code], opt.ja);
       b.onclick = () => recordAnswer(opt.ja);
       grid.appendChild(b);
     });
@@ -910,7 +917,7 @@ function renderBodyArea() {
   BODY_PARTS.forEach(part => {
     const b = document.createElement("button");
     b.className = "part-btn";
-    b.innerHTML = `${part[currentLang.code]}<small>${part.ja}</small>`;
+    b.innerHTML = bi(part[currentLang.code], part.ja);
     b.onclick = () => selectPart(part);
     list.appendChild(b);
   });
@@ -918,7 +925,7 @@ function renderBodyArea() {
   document.getElementById("sideRow").classList.remove("show");
   updateChips();
   const doneBtn = document.getElementById("doneBtn");
-  doneBtn.innerHTML = `✓ ${ANSWERS[currentLang.code].done}<small>選択おわり</small>`;
+  doneBtn.innerHTML = `✓ ${bi(ANSWERS[currentLang.code].done, "選択おわり")}`;
   doneBtn.onclick = finishBodySelection;
 }
 
@@ -926,11 +933,11 @@ function selectPart(part) {
   if (part.sided) {
     pendingPart = part;
     const row = document.getElementById("sideRow");
-    row.innerHTML = `<div class="side-label">${part[currentLang.code]}（${part.ja}）</div>`;
+    row.innerHTML = `<div class="side-label">${isJa() ? part.ja : `${part[currentLang.code]}（${part.ja}）`}</div>`;
     SIDES.forEach(s => {
       const b = document.createElement("button");
       b.className = "side-btn";
-      b.innerHTML = `${s[currentLang.code]}<small>${s.ja}</small>`;
+      b.innerHTML = bi(s[currentLang.code], s.ja);
       b.onclick = () => {
         bodySelections.push(`${s.ja}の${part.ja}`);
         pendingPart = null;
@@ -1181,6 +1188,12 @@ async function convTranslate() {
   if (!src) { showToast("翻訳する文章がありません"); return; }
   const from = convDir === "out" ? JA_LANG : currentLang;
   const to   = convDir === "out" ? currentLang : JA_LANG;
+  // 日本語モードでは翻訳せず、聞き取った文をそのまま使う（記録用）
+  if (from.gt === to.gt) {
+    convDst.textContent = src;
+    lastConv = { src, out: src, dir: convDir };
+    return;
+  }
   convDst.textContent = "翻訳中…";
   try {
     const out = await translateText(src, from.gt, to.gt);
@@ -1240,6 +1253,7 @@ document.getElementById("convLogBtn").onclick = () => {
 // ===== 音声設定 =====
 const voiceOverlay = document.getElementById("voiceOverlay");
 const VOICE_TEST_TEXT = {
+  ja: "こんにちは。どこが痛いですか？絵か言葉をタッチしてください。",
   en: "Hello. Where does it hurt? Please touch the picture or the words.",
   zhCN: "您好。哪里痛？请触摸图片或文字。",
   zhTW: "您好。哪裡痛？請觸摸圖片或文字。",
